@@ -79,3 +79,8 @@ Installing on a phone creates your own signing key: `android-signing.jks` and `a
 
 `cd desktop && cargo test` and `cd android && ./gradlew test`. Each side also decrypts a message sealed by the
 other, from `testdata/`.
+
+## License
+
+[MIT](LICENSE), except `futo/clipsync.patch` and the keyboard built from it: those are changes to FUTO Keyboard
+and stay under FUTO's own license, which allows non-commercial use only.
