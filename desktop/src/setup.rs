@@ -86,6 +86,7 @@ pub fn first_device() -> Result<Pairing> {
 
     let p = new_pairing(&format!("https://{id}.supabase.co"), &key)?;
     let net = Net { channel: Crypto::new(&p)?.channel, p };
+    println!("checking that Supabase answers (up to a minute)");
     // The API can take a moment to notice the new functions.
     let mut tries = 0;
     while let Err(e) = net.pull() {
