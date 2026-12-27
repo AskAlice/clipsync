@@ -167,7 +167,8 @@ fn main_loop(term: &mut DefaultTerminal) -> Result<()> {
             _ => Action::None,
         };
         let done: Result<()> = match action {
-            Action::None => Ok(()),
+            // No status check here: it's slow on Windows, where a paste arrives one key at a time.
+            Action::None => continue,
             Action::Pick(Item::Quit) => return Ok(()),
             Action::Pick(Item::Join) => { app.screen = Screen::Join(String::new()); Ok(()) }
             Action::Pick(Item::Code) => load().map(|p| app.screen = Screen::Code(p)),
