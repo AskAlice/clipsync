@@ -1,0 +1,119 @@
+diff --git a/build.gradle b/build.gradle
+index 2f1cc31..f74293f 100644
+--- a/build.gradle
++++ b/build.gradle
+@@ -184,6 +184,7 @@ android {
+         versionCode getVersionCode()
+ 
+         applicationId 'org.futo.inputmethod.latin'
++        ndk { abiFilters 'arm64-v8a' }
+         testApplicationId 'org.futo.inputmethod.latin.tests'
+         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+         vectorDrawables.useSupportLibrary = false
+@@ -266,8 +267,8 @@ android {
+     productFlavors {
+         unstable {
+             dimension "buildType"
+-            applicationIdSuffix ".unstable"
+-            versionNameSuffix "-unstable"
++            applicationIdSuffix ".clipsync"
++            versionNameSuffix "-clipsync"
+ 
+             buildConfigField "boolean", "IS_PLAYSTORE_BUILD", "false"
+             buildConfigField "boolean", "UPDATE_CHECKING", "true"
+diff --git a/java/AndroidManifest.xml b/java/AndroidManifest.xml
+index db1ed1a..e7ccdfb 100644
+--- a/java/AndroidManifest.xml
++++ b/java/AndroidManifest.xml
+@@ -21,6 +21,7 @@
+     <uses-permission android:name="android.permission.READ_USER_DICTIONARY"/>
+     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+     <uses-permission android:name="android.permission.VIBRATE"/>
++    <uses-permission android:name="dev.clipsync.permission.CLIP"/> <!-- added by clipsync -->
+     <uses-permission android:name="android.permission.WRITE_USER_DICTIONARY"/>
+     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+     <uses-permission android:name="android.permission.WAKE_LOCK"/>
+diff --git a/java/src/org/futo/inputmethod/latin/ClipsyncBridge.kt b/java/src/org/futo/inputmethod/latin/ClipsyncBridge.kt
+new file mode 100644
+index 0000000..661575b
+--- /dev/null
++++ b/java/src/org/futo/inputmethod/latin/ClipsyncBridge.kt
+@@ -0,0 +1,30 @@
++// Added by clipsync. This file is not part of FUTO Keyboard.
++package org.futo.inputmethod.latin
++
++import android.content.ClipboardManager
++import android.content.Context
++import android.content.Intent
++
++/**
++ * Hands copied text to the clipsync app. Android lets the current keyboard read the clipboard
++ * in the background. The keyboard still has no internet permission: only an app signed with
++ * the same key can receive this broadcast.
++ */
++class ClipsyncBridge(private val context: Context) {
++    private val clipboard = context.getSystemService(ClipboardManager::class.java)
++
++    private val listener = ClipboardManager.OnPrimaryClipChangedListener {
++        val clip = runCatching { clipboard.primaryClip }.getOrNull() ?: return@OnPrimaryClipChangedListener
++        // Passwords and login codes.
++        if (clip.description.extras?.getBoolean("android.content.extra.IS_SENSITIVE") == true) return@OnPrimaryClipChangedListener
++        val text = clip.getItemAt(0).text?.toString()
++        if (text.isNullOrEmpty() || text.length > 100_000) return@OnPrimaryClipChangedListener
++        context.sendBroadcast(
++            Intent("dev.clipsync.COPIED").setPackage("dev.clipsync").putExtra("text", text), PERMISSION)
++    }
++
++    fun start() = clipboard.addPrimaryClipChangedListener(listener)
++    fun stop() = clipboard.removePrimaryClipChangedListener(listener)
++
++    private companion object { const val PERMISSION = "dev.clipsync.permission.CLIP" }
++}
+diff --git a/java/src/org/futo/inputmethod/latin/LatinIME.kt b/java/src/org/futo/inputmethod/latin/LatinIME.kt
+index 3e933a3..029d42c 100644
+--- a/java/src/org/futo/inputmethod/latin/LatinIME.kt
++++ b/java/src/org/futo/inputmethod/latin/LatinIME.kt
+@@ -407,6 +407,7 @@ class LatinIME : InputMethodServiceCompose(), LatinIMELegacy.SuggestionStripCont
+ 
+         imeManager.onCreate()
+         latinIMELegacy.onCreate()
++        clipsync.start()
+ 
+         scheduleUpdateCheckingJob(this)
+         launchJob { uixManager.showUpdateNoticeIfNeeded() }
+@@ -508,9 +509,12 @@ class LatinIME : InputMethodServiceCompose(), LatinIMELegacy.SuggestionStripCont
+         uixManager.updateLocale(Subtypes.getLocale(subtype))
+     }
+ 
++    private val clipsync by lazy { ClipsyncBridge(this) }
++
+     private var destroying = false
+     override fun onDestroy() {
+         destroying = true
++        clipsync.stop()
+         unregisterReceiver(unlockReceiver)
+         stopJobs()
+         viewModelStore.clear()
+diff --git a/java/unstable/res/values/strings-appname.xml b/java/unstable/res/values/strings-appname.xml
+index f95e4b0..b62679f 100644
+--- a/java/unstable/res/values/strings-appname.xml
++++ b/java/unstable/res/values/strings-appname.xml
+@@ -1,14 +1,14 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <resources>
+     <!-- Application name for the dev version of keyboard. "FUTO" should not be translated. -->
+-    <string name="english_ime_name">FUTO Keyboard [Dev Build]</string>
++    <string name="english_ime_name">FUTO Keyboard (modified for clipsync)</string>
+ 
+     <!-- Name of Android spell checker service. "FUTO" should not be translated. -->
+-    <string name="spell_checker_service_name">FUTO Spell Checker [Dev Build]</string>
++    <string name="spell_checker_service_name">FUTO Spell Checker (modified for clipsync)</string>
+ 
+     <!-- Title for Android Keyboard settings screen. "FUTO" should not be translated. -->
+-    <string name="english_ime_settings">FUTO Keyboard Settings [Dev Build]</string>
++    <string name="english_ime_settings">FUTO Keyboard Settings (modified for clipsync)</string>
+ 
+     <!-- Title for the spell checking service settings screen. "FUTO" should not be translated. -->
+-    <string name="android_spell_checker_settings">FUTO Spell Checker Settings [Dev Build]</string>
++    <string name="android_spell_checker_settings">FUTO Spell Checker Settings (modified for clipsync)</string>
+ </resources>

@@ -1,0 +1,4 @@
+<!-- Debug builds may talk to a local Supabase over http. Release builds are https only. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application android:usesCleartextTraffic="true" />
+</manifest>

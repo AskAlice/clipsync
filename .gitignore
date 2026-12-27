@@ -1,0 +1,10 @@
+target/
+build/
+.gradle/
+local.properties
+.idea/
+*.apk
+.DS_Store
+keystore.properties
+*.jks
+/futo/build/
